@@ -1,0 +1,132 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "${MOSQUITTO_PORT:-1883}:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    networks:
+      - mosquitto-network
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h localhost -p 1883 -t healthcheck -m ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - redis-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - mongo-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  scripts_wind_turbine:
+    build:
+      context: ./scripts_wind_turbine
+    restart: unless-stopped
+    environment:
+      MQTT_BROKER_HOST: ${MQTT_BROKER_HOST:-mosquitto}
+      MQTT_BROKER_PORT: ${MQTT_BROKER_PORT:-1883}
+      T101_MQTT_TOPIC: ${T101_MQTT_TOPIC:-wind/turbine/data/T101}
+      T102_MQTT_TOPIC: ${T102_MQTT_TOPIC:-wind/turbine/data/T102}
+      T103_MQTT_TOPIC: ${T103_MQTT_TOPIC:-wind/turbine/data/T103}
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    networks:
+      - mosquitto-network
+
+  node1_ingestion:
+    build:
+      context: ./node1_ingestion
+    restart: unless-stopped
+    environment:
+      MQTT_BROKER_HOST: ${MQTT_BROKER_HOST:-mosquitto}
+      MQTT_BROKER_PORT: ${MQTT_BROKER_PORT:-1883}
+      T101_MQTT_TOPIC: ${T101_MQTT_TOPIC:-wind/turbine/data/T101}
+      T102_MQTT_TOPIC: ${T102_MQTT_TOPIC:-wind/turbine/data/T102}
+      T103_MQTT_TOPIC: ${T103_MQTT_TOPIC:-wind/turbine/data/T103}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_STREAM: ${REDIS_STREAM:-wind:turbine:canonical}
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - mosquitto-network
+      - redis-network
+
+  node2_storage:
+    build:
+      context: ./node2_storage
+    restart: unless-stopped
+    environment:
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_STREAM: ${REDIS_STREAM:-wind:turbine:canonical}
+      REDIS_CONSUMER_GROUP: ${REDIS_CONSUMER_GROUP:-storage-workers}
+      REDIS_CONSUMER_NAME: ${REDIS_CONSUMER_NAME:-storage-1}
+      REDIS_BLOCK_MS: ${REDIS_BLOCK_MS:-5000}
+      MONGO_HOST: ${MONGO_HOST:-mongo}
+      MONGO_PORT: ${MONGO_PORT:-27017}
+      MONGO_DATABASE: ${MONGO_DATABASE:-wind_farm}
+      MONGO_COLLECTION: ${MONGO_COLLECTION:-telemetry}
+    depends_on:
+      redis:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    networks:
+      - redis-network
+      - mongo-network
+
+  node3_analytics:
+    build:
+      context: ./node3_analytics
+    restart: unless-stopped
+    ports:
+      - "${STREAMLIT_PORT:-8501}:8501"
+    environment:
+      MONGO_HOST: ${MONGO_HOST:-mongo}
+      MONGO_PORT: ${MONGO_PORT:-27017}
+      MONGO_DATABASE: ${MONGO_DATABASE:-wind_farm}
+      MONGO_COLLECTION: ${MONGO_COLLECTION:-telemetry}
+      ENERGY_MODE: ${ENERGY_MODE:-incremental}
+      ANALYTICS_BATCH_LIMIT: ${ANALYTICS_BATCH_LIMIT:-1000}
+      STREAMLIT_REFRESH_INTERVAL: ${STREAMLIT_REFRESH_INTERVAL:-5}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - mongo-network
+
+networks:
+  mosquitto-network:
+  redis-network:
+  mongo-network:
+
+volumes:
+  redis_data:
+  mongo_data:
