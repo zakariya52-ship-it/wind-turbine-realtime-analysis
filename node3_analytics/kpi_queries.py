@@ -312,7 +312,10 @@ def latest_readings(collection: Collection):
     ]
     readings = []
     for document in collection.aggregate(pipeline):
-        record = document["record"]
+        #record = document["record"]
+        # covert to dict and remove the _id field, which is not part of the CanonicalTelemetry model
+        record = dict(document["record"])
+        record.pop("_id", None)
         try:
             canonical = CanonicalTelemetry.model_validate(record)
             readings.append(canonical.model_dump(mode="python"))
