@@ -14,19 +14,50 @@ Copy-Item .env.example .env
 docker compose up --build -d
 ```
 
-Open the dashboard at `http://localhost:8501`.
+Open the operations dashboard at `http://localhost:8501` and the provisioned
+pipeline-health dashboard at `http://localhost:3000` (default credentials:
+`admin` / `change-me` when initialized from `.env.example`; change them in
+`.env` before exposing Grafana beyond localhost).
+Prometheus is available at `http://localhost:9090`.
+
+Grafana loads its Prometheus datasource and **Wind Turbine Pipeline Health**
+dashboard automatically. Prometheus scrapes ingestion/storage metrics and
+probes Streamlit, Mosquitto, Redis, and MongoDB endpoints.
 
 ## Environment
 
-Copy `.env.example` to `.env` and change values when needed. Docker Compose supplies all service configuration as environment variables.
+`.env.example` is the grouped inventory of supported deployment and tuning
+settings. Copy it to `.env` once, then edit `.env`; Compose loads it on each
+invocation. Keep real SMTP and optional MQTT credentials only in `.env`, never
+in the example file.
 
-Key settings:
+The settings cover image tags and ports, MQTT topics/authentication, generator
+distributions and cadence, Redis Streams retention/consumer/batch behavior,
+MongoDB connection and collection, enrichment constants, analytics limits and
+refresh behavior, health checks, Prometheus/Blackbox timing, Grafana SMTP, and
+alert thresholds/routing. Redis and MongoDB currently run without authentication;
+there are no password variables for them.
 
-- `ENERGY_MODE=incremental` because the generator scripts emit an energy export delta per record.
-- `MONGO_DATABASE` and `MONGO_COLLECTION` select the MongoDB target.
-- `REDIS_STREAM` and `REDIS_CONSUMER_GROUP` select the Redis Streams transport.
-- `MQTT_BROKER_HOST` and `MQTT_BROKER_PORT` select Mosquitto.
-- Turbine MQTT topics are configurable with `T101_MQTT_TOPIC`, `T102_MQTT_TOPIC`, and `T103_MQTT_TOPIC`.
+`BATCH_SIZE=100` and `BATCH_FLUSH_SECONDS=1` preserve storage micro-batching.
+`REDIS_MAX_STREAM_LEN` configures bounded stream retention, while
+`ALERT_REDIS_STREAM_LENGTH` independently sets the backlog alert threshold.
+Optional `MQTT_USERNAME` and `MQTT_PASSWORD` enable Mosquitto authentication;
+when supplied together, anonymous access is disabled.
+
+For Gmail alert delivery, set `GF_SMTP_USER` and `GF_SMTP_PASSWORD` in `.env`
+using the sender address and a Google App Password. `ALERT_EMAIL` is the
+notification recipient. Grafana's sample admin password is for local
+development only.
+
+After editing `.env`, apply settings to the existing Compose services with:
+
+```powershell
+docker compose up -d --no-deps --force-recreate mosquitto redis mongo scripts_wind_turbine node1_ingestion node2_storage node3_analytics blackbox_exporter cadvisor prometheus grafana
+```
+
+For a narrower restart, replace the service list with only the services that
+consume the changed variables. Changes to Python source also require rebuilding
+the corresponding application image.
 
 ## Operations
 

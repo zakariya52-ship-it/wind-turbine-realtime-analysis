@@ -1,11 +1,10 @@
-import math
 import os
-from datetime import datetime, timezone
-from typing import Optional
+import time
+from datetime import datetime, time as datetime_time, timedelta, timezone
+from functools import lru_cache
 
 from pymongo import MongoClient
 from pymongo.collection import Collection
-from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 def required(name: str) -> str:
@@ -19,175 +18,215 @@ MONGO_HOST = required("MONGO_HOST")
 MONGO_PORT = int(required("MONGO_PORT"))
 MONGO_DATABASE = required("MONGO_DATABASE")
 MONGO_COLLECTION = required("MONGO_COLLECTION")
-ENERGY_MODE = os.getenv("ENERGY_MODE", "incremental")
-if ENERGY_MODE not in {"incremental", "cumulative"}:
-    raise RuntimeError("ENERGY_MODE must be incremental or cumulative")
+ANALYTICS_BATCH_LIMIT = int(os.getenv("ANALYTICS_BATCH_LIMIT", "1000"))
+ANALYTICS_TREND_POINT_LIMIT = int(
+    os.getenv("ANALYTICS_TREND_POINT_LIMIT", "1000")
+)
+MONGO_CONNECT_TIMEOUT_MS = int(os.getenv("MONGO_CONNECT_TIMEOUT_MS", "5000"))
+if ANALYTICS_BATCH_LIMIT < 1:
+    raise RuntimeError("ANALYTICS_BATCH_LIMIT must be greater than zero")
+if ANALYTICS_TREND_POINT_LIMIT < 1:
+    raise RuntimeError("ANALYTICS_TREND_POINT_LIMIT must be greater than zero")
+
+TURBINES = ("T101", "T102", "T103")
+TREND_POINT_LIMIT = min(ANALYTICS_BATCH_LIMIT, ANALYTICS_TREND_POINT_LIMIT, 1000)
+WINDOW_BUCKETS = {
+    5: ("second", 5),
+    15: ("second", 10),
+    60: ("minute", 1),
+    1440: ("minute", 15),
+}
 
 
-class CanonicalTelemetry(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    turbine_id: str = Field(min_length=1)
-    timestamp: datetime
-    wind_speed_ms: Optional[float] = None
-    power_kw: Optional[float] = None
-    energy_produced_kwh: Optional[float] = None
-    grid_frequency_hz: Optional[float] = None
-    source_row: Optional[int] = None
-
-    @field_validator("turbine_id")
-    @classmethod
-    def allowed_turbine(cls, value: str) -> str:
-        if value not in {"T101", "T102", "T103"}:
-            raise ValueError("turbine_id must be T101, T102, or T103")
-        return value
-
-    @field_validator("timestamp", mode="before")
-    @classmethod
-    def normalize_timestamp(cls, value):
-        if isinstance(value, datetime):
-            parsed = value
-        elif isinstance(value, str):
-            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        else:
-            raise ValueError("timestamp must be ISO-8601")
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc)
-
-    @field_validator("wind_speed_ms", "power_kw", "energy_produced_kwh", "grid_frequency_hz")
-    @classmethod
-    def finite_optional_float(cls, value):
-        if value is None:
-            return None
-        number = float(value)
-        if not math.isfinite(number):
-            raise ValueError("numeric values must be finite")
-        return number
-
-
+@lru_cache(maxsize=1)
 def get_collection() -> Collection:
     client = MongoClient(
         host=MONGO_HOST,
         port=MONGO_PORT,
-        serverSelectionTimeoutMS=5000,
+        serverSelectionTimeoutMS=MONGO_CONNECT_TIMEOUT_MS,
     )
     return client[MONGO_DATABASE][MONGO_COLLECTION]
 
 
-def turbine_match(turbine_id: str) -> dict:
-    return {} if turbine_id == "All" else {"turbine_id": turbine_id}
+def time_window_match(
+    turbine_id: str = "All",
+    window_minutes: int | None = None,
+) -> dict:
+    match = {}
+    if turbine_id != "All":
+        if turbine_id not in TURBINES:
+            raise ValueError(f"Unknown turbine_id: {turbine_id}")
+        match["turbine_id"] = turbine_id
+    if window_minutes is not None:
+        if window_minutes not in WINDOW_BUCKETS:
+            raise ValueError("window_minutes must be 5, 15, 60, or 1440")
+        now = datetime.now(timezone.utc)
+        match["timestamp"] = {
+            "$gte": now - timedelta(minutes=window_minutes),
+            "$lt": now,
+        }
+    return match
 
 
-def average_wind_speed(collection: Collection, turbine_id: str, unit: str):
-    if unit not in {"minute", "hour", "day"}:
-        raise ValueError("time unit must be minute, hour, or day")
-    pipeline = [
-        {"$match": turbine_match(turbine_id)},
-        {
-            "$match": {
-                "wind_speed_ms": {"$type": "number", "$nin": [None]},
-            }
-        },
-        {
-            "$set": {
-                "bucket": {
-                    "$dateTrunc": {
-                        "date": "$timestamp",
-                        "unit": unit,
-                        "timezone": "UTC",
-                    }
+def run_aggregation(collection: Collection, pipeline: list[dict], query_name: str):
+    started_at = time.perf_counter()
+    rows = list(
+        collection.aggregate(
+            pipeline,
+            batchSize=ANALYTICS_BATCH_LIMIT,
+        )
+    )
+    duration_ms = (time.perf_counter() - started_at) * 1000
+    print(
+        f"Analytics query={query_name} rows={len(rows)} "
+        f"duration_ms={duration_ms:.1f}",
+        flush=True,
+    )
+    return rows
+
+
+def lifetime_energy_exported(collection: Collection) -> float:
+    rows = run_aggregation(
+        collection,
+        [
+            {
+                "$group": {
+                    "_id": None,
+                    "lifetime_energy_kwh": {
+                        "$sum": {
+                            "$multiply": [
+                                {"$ifNull": ["$active_power_kw", 0]},
+                                {"$ifNull": ["$dt_hours", 0]},
+                            ]
+                        }
+                    },
                 }
             }
-        },
-        {
-            "$group": {
-                "_id": {
-                    "turbine_id": "$turbine_id",
-                    "bucket": "$bucket",
-                },
-                "average_wind_speed_ms": {"$avg": "$wind_speed_ms"},
-                "record_count": {"$sum": 1},
-            }
-        },
-        {"$sort": {"_id.bucket": 1, "_id.turbine_id": 1}},
-        {
-            "$project": {
-                "_id": 0,
-                "turbine_id": "$_id.turbine_id",
-                "bucket": "$_id.bucket",
-                "average_wind_speed_ms": 1,
-                "record_count": 1,
-            }
-        },
-    ]
-    return list(collection.aggregate(pipeline))
+        ],
+        "lifetime_energy_exported",
+    )
+    return float(rows[0]["lifetime_energy_kwh"]) if rows else 0.0
 
 
-def production_efficiency(collection: Collection, turbine_id: str, unit: str):
-    if unit not in {"minute", "hour", "day"}:
-        raise ValueError("time unit must be minute, hour, or day")
-    pipeline = [
-        {"$match": turbine_match(turbine_id)},
-        {
-            "$match": {
-                "power_kw": {"$type": "number", "$nin": [None]},
-                "wind_speed_ms": {"$type": "number", "$nin": [None]},
-            }
-        },
-        {
-            "$match": {
-                "$expr": {"$gt": ["$wind_speed_ms", 0]},
-            }
-        },
-        {
-            "$set": {
-                "efficiency": {"$divide": ["$power_kw", "$wind_speed_ms"]},
-                "bucket": {
-                    "$dateTrunc": {
-                        "date": "$timestamp",
-                        "unit": unit,
-                        "timezone": "UTC",
-                    }
-                },
-            }
-        },
-        {
-            "$group": {
-                "_id": {
-                    "turbine_id": "$turbine_id",
-                    "bucket": "$bucket",
-                },
-                "average_efficiency_kw_per_ms": {"$avg": "$efficiency"},
-                "record_count": {"$sum": 1},
-            }
-        },
-        {"$sort": {"_id.bucket": 1, "_id.turbine_id": 1}},
-        {
-            "$project": {
-                "_id": 0,
-                "turbine_id": "$_id.turbine_id",
-                "bucket": "$_id.bucket",
-                "average_efficiency_kw_per_ms": 1,
-                "record_count": 1,
-            }
-        },
-    ]
-    return list(collection.aggregate(pipeline))
+def fleet_availability(collection: Collection) -> dict:
+    fleet_size = len(TURBINES)
+    rows = run_aggregation(
+        collection,
+        [
+            {"$match": {"turbine_id": {"$in": list(TURBINES)}}},
+            {"$sort": {"timestamp": -1, "source_row": -1}},
+            {
+                "$group": {
+                    "_id": "$turbine_id",
+                    "latest": {"$first": "$$ROOT"},
+                }
+            },
+            {
+                "$group": {
+                    "_id": None,
+                    "generating": {
+                        "$sum": {
+                            "$cond": [
+                                {"$eq": ["$latest.power_state", "generating"]},
+                                1,
+                                0,
+                            ]
+                        }
+                    },
+                }
+            },
+            {
+                "$project": {
+                    "_id": 0,
+                    "generating": 1,
+                    "total": {"$literal": fleet_size},
+                    "availability_pct": {
+                        "$multiply": [
+                            {"$divide": ["$generating", fleet_size]},
+                            100,
+                        ]
+                    },
+                }
+            },
+        ],
+        "fleet_availability",
+    )
+    return rows[0] if rows else {
+        "generating": 0,
+        "total": fleet_size,
+        "availability_pct": 0.0,
+    }
 
 
-def daily_energy(collection: Collection, turbine_id: str):
-    match = turbine_match(turbine_id)
-    match["energy_produced_kwh"] = {"$type": "number", "$nin": [None]}
-    if ENERGY_MODE == "incremental":
-        pipeline = [
-            {"$match": match},
+def capacity_factor_summary(
+    collection: Collection,
+    window_minutes: int,
+    turbine_id: str = "All",
+) -> dict:
+    rows = run_aggregation(
+        collection,
+        [
+            {"$match": time_window_match(turbine_id, window_minutes)},
+            {
+                "$facet": {
+                    "fleet": [
+                        {
+                            "$group": {
+                                "_id": None,
+                                "average": {"$avg": "$capacity_factor_instant"},
+                            }
+                        }
+                    ],
+                    "by_turbine": [
+                        {
+                            "$group": {
+                                "_id": "$turbine_id",
+                                "average": {"$avg": "$capacity_factor_instant"},
+                            }
+                        },
+                        {"$sort": {"_id": 1}},
+                        {"$limit": min(ANALYTICS_BATCH_LIMIT, len(TURBINES))},
+                    ],
+                }
+            },
+        ],
+        "capacity_factor_summary",
+    )
+    result = rows[0] if rows else {"fleet": [], "by_turbine": []}
+    fleet_rows = result.get("fleet", [])
+    return {
+        "fleet_average": (
+            float(fleet_rows[0]["average"])
+            if fleet_rows and fleet_rows[0].get("average") is not None
+            else 0.0
+        ),
+        "by_turbine": {
+            row["_id"]: float(row["average"])
+            for row in result.get("by_turbine", [])
+            if row.get("_id") is not None and row.get("average") is not None
+        },
+    }
+
+
+def recent_telemetry(
+    collection: Collection,
+    turbine_id: str,
+    window_minutes: int,
+) -> list[dict]:
+    bucket_unit, bucket_size = WINDOW_BUCKETS.get(window_minutes, (None, None))
+    if bucket_unit is None:
+        raise ValueError("window_minutes must be 5, 15, 60, or 1440")
+    return run_aggregation(
+        collection,
+        [
+            {"$match": time_window_match(turbine_id, window_minutes)},
             {
                 "$set": {
-                    "day": {
+                    "bucket": {
                         "$dateTrunc": {
                             "date": "$timestamp",
-                            "unit": "day",
+                            "unit": bucket_unit,
+                            "binSize": bucket_size,
                             "timezone": "UTC",
                         }
                     }
@@ -197,128 +236,178 @@ def daily_energy(collection: Collection, turbine_id: str):
                 "$group": {
                     "_id": {
                         "turbine_id": "$turbine_id",
-                        "day": "$day",
+                        "bucket": "$bucket",
                     },
-                    "daily_energy_kwh": {"$sum": "$energy_produced_kwh"},
+                    "active_power_kw": {"$avg": "$active_power_kw"},
+                    "wind_speed_ms": {"$avg": "$wind_speed_ms"},
                 }
             },
-        ]
-    else:
-        pipeline = [
-            {"$match": match},
+            {"$sort": {"_id.bucket": 1, "_id.turbine_id": 1}},
+            {"$limit": TREND_POINT_LIMIT},
             {
-                "$set": {
-                    "day": {
-                        "$dateTrunc": {
-                            "date": "$timestamp",
-                            "unit": "day",
-                            "timezone": "UTC",
-                        }
-                    }
+                "$project": {
+                    "_id": 0,
+                    "turbine_id": "$_id.turbine_id",
+                    "timestamp": "$_id.bucket",
+                    "active_power_kw": 1,
+                    "wind_speed_ms": 1,
+                }
+            },
+        ],
+        "recent_telemetry",
+    )
+
+
+def daily_energy(collection: Collection) -> dict[str, float]:
+    now = datetime.now(timezone.utc)
+    start_of_day = datetime.combine(now.date(), datetime_time.min, timezone.utc)
+    rows = run_aggregation(
+        collection,
+        [
+            {
+                "$match": {
+                    "timestamp": {"$gte": start_of_day, "$lt": now},
+                    "turbine_id": {"$in": list(TURBINES)},
                 }
             },
             {
                 "$group": {
-                    "_id": {
-                        "turbine_id": "$turbine_id",
-                        "day": "$day",
-                    },
-                    "minimum_energy_kwh": {"$min": "$energy_produced_kwh"},
-                    "maximum_energy_kwh": {"$max": "$energy_produced_kwh"},
-                }
-            },
-            {
-                "$set": {
+                    "_id": "$turbine_id",
                     "daily_energy_kwh": {
-                        "$subtract": [
-                            "$maximum_energy_kwh",
-                            "$minimum_energy_kwh",
-                        ]
-                    }
+                        "$sum": {
+                            "$multiply": [
+                                {"$ifNull": ["$active_power_kw", 0]},
+                                {"$ifNull": ["$dt_hours", 0]},
+                            ]
+                        }
+                    },
                 }
             },
-        ]
-    pipeline.extend([
-        {"$sort": {"_id.day": 1, "_id.turbine_id": 1}},
-        {
-            "$project": {
-                "_id": 0,
-                "turbine_id": "$_id.turbine_id",
-                "day": "$_id.day",
-                "daily_energy_kwh": 1,
-            }
-        },
-    ])
-    return list(collection.aggregate(pipeline))
+            {"$sort": {"_id": 1}},
+            {"$limit": min(ANALYTICS_BATCH_LIMIT, len(TURBINES))},
+        ],
+        "daily_energy",
+    )
+    return {
+        row["_id"]: float(row.get("daily_energy_kwh", 0.0))
+        for row in rows
+        if row.get("_id") is not None
+    }
 
 
-def total_energy(collection: Collection, turbine_id: str = "All"):
-    match = {} if turbine_id == "All" else {"turbine_id": turbine_id}
-    match["energy_produced_kwh"] = {"$type": "number", "$nin": [None]}
-    if ENERGY_MODE == "incremental":
-        pipeline = [
-            {"$match": match},
+def production_efficiency_summary(
+    collection: Collection,
+    window_minutes: int,
+) -> dict[str, float]:
+    rows = run_aggregation(
+        collection,
+        [
+            {"$match": time_window_match("All", window_minutes)},
             {
                 "$group": {
                     "_id": "$turbine_id",
-                    "total_energy_kwh": {"$sum": "$energy_produced_kwh"},
+                    "average_efficiency": {"$avg": "$production_efficiency"},
                 }
             },
-        ]
-    else:
-        pipeline = [
-            {"$match": match},
+            {"$sort": {"_id": 1}},
+            {"$limit": min(ANALYTICS_BATCH_LIMIT, len(TURBINES))},
+        ],
+        "production_efficiency_summary",
+    )
+    return {
+        row["_id"]: float(row["average_efficiency"])
+        for row in rows
+        if row.get("_id") is not None and row.get("average_efficiency") is not None
+    }
+
+
+def latest_readings(collection: Collection) -> list[dict]:
+    return run_aggregation(
+        collection,
+        [
+            {"$sort": {"timestamp": -1, "source_row": -1}},
             {
                 "$group": {
                     "_id": "$turbine_id",
-                    "minimum_energy_kwh": {"$min": "$energy_produced_kwh"},
-                    "maximum_energy_kwh": {"$max": "$energy_produced_kwh"},
+                    "record": {"$first": "$$ROOT"},
                 }
             },
+            {"$replaceRoot": {"newRoot": "$record"}},
             {
                 "$set": {
-                    "total_energy_kwh": {
-                        "$subtract": [
-                            "$maximum_energy_kwh",
-                            "$minimum_energy_kwh",
+                    "age_seconds": {
+                        "$divide": [
+                            {"$subtract": ["$$NOW", "$timestamp"]},
+                            1000,
                         ]
                     }
                 }
             },
-        ]
-    pipeline.extend([
-        {"$sort": {"_id": 1}},
-        {
-            "$project": {
-                "_id": 0,
-                "turbine_id": "$_id",
-                "total_energy_kwh": 1,
-            }
-        },
-    ])
-    return list(collection.aggregate(pipeline))
+            {
+                "$project": {
+                    "_id": 0,
+                    "turbine_id": 1,
+                    "timestamp": 1,
+                    "wind_speed_ms": 1,
+                    "raw_power_kw": 1,
+                    "active_power_kw": 1,
+                    "power_state": 1,
+                    "capacity_factor_instant": 1,
+                    "anomaly_type": 1,
+                    "severity": 1,
+                    "risk_score": 1,
+                    "age_seconds": 1,
+                }
+            },
+            {"$sort": {"turbine_id": 1}},
+            {"$limit": min(ANALYTICS_BATCH_LIMIT, len(TURBINES))},
+        ],
+        "latest_readings",
+    )
 
 
-def latest_readings(collection: Collection):
-    pipeline = [
-        {"$sort": {"timestamp": -1}},
-        {
-            "$group": {
-                "_id": "$turbine_id",
-                "record": {"$first": "$$ROOT"},
-            }
-        },
-        {"$sort": {"_id": 1}},
-    ]
-    readings = []
-    for document in collection.aggregate(pipeline):
-        #record = document["record"]
-        # covert to dict and remove the _id field, which is not part of the CanonicalTelemetry model
-        record = dict(document["record"])
-        record.pop("_id", None)
-        try:
-            canonical = CanonicalTelemetry.model_validate(record)
-            readings.append(canonical.model_dump(mode="python"))
-        except ValueError as exc:
-            print(f"Rejected malformed stored record for {record.get('turbine_id')}: {exc}")
-    return readings
+def latest_anomalies(collection: Collection) -> list[dict]:
+    return run_aggregation(
+        collection,
+        [
+            {
+                "$match": {
+                    "anomaly_type": {"$nin": [None, ""]},
+                    "severity": {"$nin": [None, "None", ""]},
+                    "turbine_id": {"$in": list(TURBINES)},
+                }
+            },
+            {"$sort": {"timestamp": -1, "source_row": -1}},
+            {
+                "$group": {
+                    "_id": "$turbine_id",
+                    "record": {"$first": "$$ROOT"},
+                }
+            },
+            {"$replaceRoot": {"newRoot": "$record"}},
+            {
+                "$set": {
+                    "age_seconds": {
+                        "$divide": [
+                            {"$subtract": ["$$NOW", "$timestamp"]},
+                            1000,
+                        ]
+                    }
+                }
+            },
+            {
+                "$project": {
+                    "_id": 0,
+                    "turbine_id": 1,
+                    "timestamp": 1,
+                    "anomaly_type": 1,
+                    "severity": 1,
+                    "risk_score": 1,
+                    "age_seconds": 1,
+                }
+            },
+            {"$sort": {"turbine_id": 1}},
+            {"$limit": min(ANALYTICS_BATCH_LIMIT, len(TURBINES))},
+        ],
+        "latest_anomalies",
+    )

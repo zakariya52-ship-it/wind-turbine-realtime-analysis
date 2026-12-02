@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+GENERATOR_RESTART_INTERVAL_SECONDS="${GENERATOR_RESTART_INTERVAL_SECONDS:-5}"
+
 python Turibne_101_Data_Generator.py &
 pid1=$!
 python Turibne_102_Data_Generator.py &
@@ -23,5 +25,5 @@ while true; do
     python Turibne_103_Data_Generator.py &
     pid3=$!
   fi
-  sleep 5
+  sleep "$GENERATOR_RESTART_INTERVAL_SECONDS"
 done

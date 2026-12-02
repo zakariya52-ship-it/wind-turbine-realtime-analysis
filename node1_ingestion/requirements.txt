@@ -1,3 +1,4 @@
 paho-mqtt==2.1.0
 redis==6.2.0
 pydantic==2.11.7
+prometheus-client==0.22.1

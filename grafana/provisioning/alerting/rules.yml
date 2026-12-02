@@ -1,0 +1,727 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: wind_farm_operations
+    folder: Wind Turbine
+    interval: @ALERT_RULE_EVALUATION_INTERVAL@
+    rules:
+      - uid: pipeline_target_down
+        title: Prometheus target down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: up
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0.5], type: lt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_TARGET_DOWN_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=pipeline_target_down (Prometheus target down) | severity=critical | project=@COMPOSE_PROJECT_NAME@ | service={{ $labels.job }} | instance={{ $labels.instance }} | up={{ $values.A.Value }}'
+          description: 'Prometheus up={{ $values.A.Value }} (0=down, 1=up); no value means the target metric is unavailable. The down condition must persist for @ALERT_TARGET_DOWN_FOR@.'
+        labels:
+          severity: critical
+          alert_group: availability
+          project: "@COMPOSE_PROJECT_NAME@"
+          service: prometheus-target
+        isPaused: false
+
+      - uid: blackbox_probe_failure
+        title: Blackbox probe failed
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: probe_success
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0.5], type: lt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_PROBE_FAILURE_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=blackbox_probe_failure (Blackbox probe status) | severity=warning | project=@COMPOSE_PROJECT_NAME@ | service={{ $labels.job }} | target={{ $labels.instance }} | probe_success={{ $values.A.Value }}'
+          description: 'probe_success={{ $values.A.Value }} (0=failed, 1=success); no value means probe data is unavailable. The failure condition must persist for @ALERT_PROBE_FAILURE_FOR@.'
+        labels:
+          severity: warning
+          alert_group: availability
+          project: "@COMPOSE_PROJECT_NAME@"
+          service: blackbox_exporter
+        isPaused: false
+
+      - uid: missing_scripts_wind_turbine
+        title: Core container missing - scripts_wind_turbine
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: (absent(container_last_seen{container_label_com_docker_compose_project="@COMPOSE_PROJECT_NAME@",container_label_com_docker_compose_service="scripts_wind_turbine"}) and on() (up{job="cadvisor"} == 1)) or on() vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0.5], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_CORE_CONTAINER_DOWN_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=missing_scripts_wind_turbine (Core container presence) | severity=critical | project=@COMPOSE_PROJECT_NAME@ | service=scripts_wind_turbine | missing_flag={{ $values.A.Value }}'
+          description: 'cAdvisor missing_flag={{ $values.A.Value }} (1=missing, 0=present); no value means cAdvisor data is unavailable.'
+        labels:
+          severity: critical
+          alert_group: core_container
+          project: "@COMPOSE_PROJECT_NAME@"
+          container_service: scripts_wind_turbine
+        isPaused: false
+
+      - uid: missing_mosquitto
+        title: Core container missing - mosquitto
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: (absent(container_last_seen{container_label_com_docker_compose_project="@COMPOSE_PROJECT_NAME@",container_label_com_docker_compose_service="mosquitto"}) and on() (up{job="cadvisor"} == 1)) or on() vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0.5], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_CORE_CONTAINER_DOWN_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=missing_mosquitto (Core container presence) | severity=critical | project=@COMPOSE_PROJECT_NAME@ | service=mosquitto | missing_flag={{ $values.A.Value }}'
+          description: 'cAdvisor missing_flag={{ $values.A.Value }} (1=missing, 0=present); no value means cAdvisor data is unavailable.'
+        labels:
+          severity: critical
+          alert_group: core_container
+          project: "@COMPOSE_PROJECT_NAME@"
+          container_service: mosquitto
+        isPaused: false
+
+      - uid: missing_node1_ingestion
+        title: Core container missing - node1_ingestion
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: (absent(container_last_seen{container_label_com_docker_compose_project="@COMPOSE_PROJECT_NAME@",container_label_com_docker_compose_service="node1_ingestion"}) and on() (up{job="cadvisor"} == 1)) or on() vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0.5], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_CORE_CONTAINER_DOWN_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=missing_node1_ingestion (Core container presence) | severity=critical | project=@COMPOSE_PROJECT_NAME@ | service=node1_ingestion | missing_flag={{ $values.A.Value }}'
+          description: 'cAdvisor missing_flag={{ $values.A.Value }} (1=missing, 0=present); no value means cAdvisor data is unavailable.'
+        labels:
+          severity: critical
+          alert_group: core_container
+          project: "@COMPOSE_PROJECT_NAME@"
+          container_service: node1_ingestion
+        isPaused: false
+
+      - uid: missing_redis
+        title: Core container missing - redis
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: (absent(container_last_seen{container_label_com_docker_compose_project="@COMPOSE_PROJECT_NAME@",container_label_com_docker_compose_service="redis"}) and on() (up{job="cadvisor"} == 1)) or on() vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0.5], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_CORE_CONTAINER_DOWN_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=missing_redis (Core container presence) | severity=critical | project=@COMPOSE_PROJECT_NAME@ | service=redis | missing_flag={{ $values.A.Value }}'
+          description: 'cAdvisor missing_flag={{ $values.A.Value }} (1=missing, 0=present); no value means cAdvisor data is unavailable.'
+        labels:
+          severity: critical
+          alert_group: core_container
+          project: "@COMPOSE_PROJECT_NAME@"
+          container_service: redis
+        isPaused: false
+
+      - uid: missing_node2_storage
+        title: Core container missing - node2_storage
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: (absent(container_last_seen{container_label_com_docker_compose_project="@COMPOSE_PROJECT_NAME@",container_label_com_docker_compose_service="node2_storage"}) and on() (up{job="cadvisor"} == 1)) or on() vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0.5], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_CORE_CONTAINER_DOWN_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=missing_node2_storage (Core container presence) | severity=critical | project=@COMPOSE_PROJECT_NAME@ | service=node2_storage | missing_flag={{ $values.A.Value }}'
+          description: 'cAdvisor missing_flag={{ $values.A.Value }} (1=missing, 0=present); no value means cAdvisor data is unavailable.'
+        labels:
+          severity: critical
+          alert_group: core_container
+          project: "@COMPOSE_PROJECT_NAME@"
+          container_service: node2_storage
+        isPaused: false
+
+      - uid: missing_mongo
+        title: Core container missing - mongo
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: (absent(container_last_seen{container_label_com_docker_compose_project="@COMPOSE_PROJECT_NAME@",container_label_com_docker_compose_service="mongo"}) and on() (up{job="cadvisor"} == 1)) or on() vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0.5], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_CORE_CONTAINER_DOWN_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=missing_mongo (Core container presence) | severity=critical | project=@COMPOSE_PROJECT_NAME@ | service=mongo | missing_flag={{ $values.A.Value }}'
+          description: 'cAdvisor missing_flag={{ $values.A.Value }} (1=missing, 0=present); no value means cAdvisor data is unavailable.'
+        labels:
+          severity: critical
+          alert_group: core_container
+          project: "@COMPOSE_PROJECT_NAME@"
+          container_service: mongo
+        isPaused: false
+
+      - uid: missing_node3_analytics
+        title: Core container missing - node3_analytics
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 120, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: (absent(container_last_seen{container_label_com_docker_compose_project="@COMPOSE_PROJECT_NAME@",container_label_com_docker_compose_service="node3_analytics"}) and on() (up{job="cadvisor"} == 1)) or on() vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0.5], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_CORE_CONTAINER_DOWN_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=missing_node3_analytics (Core container presence) | severity=critical | project=@COMPOSE_PROJECT_NAME@ | service=node3_analytics | missing_flag={{ $values.A.Value }}'
+          description: 'cAdvisor missing_flag={{ $values.A.Value }} (1=missing, 0=present); no value means cAdvisor data is unavailable.'
+        labels:
+          severity: critical
+          alert_group: core_container
+          project: "@COMPOSE_PROJECT_NAME@"
+          container_service: node3_analytics
+        isPaused: false
+
+      - uid: cluster_memory_limit_high
+        title: Project memory usage high
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 180, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: sum(container_memory_working_set_bytes{container_label_com_docker_compose_project="@COMPOSE_PROJECT_NAME@",name!=""}) / (5 * 1024 * 1024 * 1024)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [@ALERT_MEMORY_USAGE_RATIO@], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_MEMORY_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=cluster_memory_limit_high (Project memory usage) | severity=warning | project=@COMPOSE_PROJECT_NAME@ | service=cluster | usage_ratio={{ $values.A.Value }}'
+          description: 'Working-set usage_ratio={{ $values.A.Value }} of the 5 GiB budget; alert when above @ALERT_MEMORY_USAGE_RATIO@ for @ALERT_MEMORY_FOR@. No value means cAdvisor data is unavailable.'
+        labels:
+          severity: warning
+          alert_group: cluster_choke
+          project: "@COMPOSE_PROJECT_NAME@"
+          service: cluster
+        isPaused: false
+
+      - uid: cluster_container_cpu_high
+        title: Project CPU usage high
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 180, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: sum(rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_project="@COMPOSE_PROJECT_NAME@",name!=""}[@ALERT_CPU_RATE_WINDOW@])) / 4
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [@ALERT_CPU_USAGE_RATIO@], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_CPU_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=cluster_container_cpu_high (Project CPU usage) | severity=warning | project=@COMPOSE_PROJECT_NAME@ | service=cluster | cpu_fraction={{ $values.A.Value }}'
+          description: 'CPU fraction={{ $values.A.Value }} of four logical CPUs over @ALERT_CPU_RATE_WINDOW@; alert when above @ALERT_CPU_USAGE_RATIO@ for @ALERT_CPU_FOR@. No value means cAdvisor data is unavailable.'
+        labels:
+          severity: warning
+          alert_group: cluster_choke
+          project: "@COMPOSE_PROJECT_NAME@"
+          service: cluster
+        isPaused: false
+
+      - uid: redis_stream_backlog_high
+        title: Redis stream backlog high
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 180, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              editorMode: code
+              expr: wind_redis_stream_length
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [], type: gt}
+                  operator: {type: and}
+                  query: {params: [B]}
+                  reducer: {type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [@ALERT_REDIS_STREAM_LENGTH@], type: gt}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        for: @ALERT_REDIS_STREAM_FOR@
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: 'rule=redis_stream_backlog_high (Redis Stream backlog) | severity=warning | project=@COMPOSE_PROJECT_NAME@ | service=node2_storage | entries={{ $values.A.Value }}'
+          description: 'Canonical Redis Stream length={{ $values.A.Value }}; alert above @ALERT_REDIS_STREAM_LENGTH@ for @ALERT_REDIS_STREAM_FOR@. No value means the exporter metric is unavailable.'
+        labels:
+          severity: warning
+          alert_group: cluster_choke
+          project: "@COMPOSE_PROJECT_NAME@"
+          service: node2_storage
+        isPaused: false

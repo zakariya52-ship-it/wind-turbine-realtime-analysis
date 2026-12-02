@@ -1,0 +1,432 @@
+{
+  "annotations": {"list": []},
+  "description": "Verified wind-farm service topology, protocol flow and Docker network membership.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "description": "Native Canvas architecture diagram. Arrow glyphs occupy dedicated lanes to keep service labels clear.",
+      "gridPos": {"h": 22, "w": 24, "x": 0, "y": 0},
+      "id": 1,
+      "options": {
+        "infinitePan": false,
+        "inlineEditing": false,
+        "panZoom": false,
+        "root": {
+          "name": "root",
+          "type": "frame",
+          "elements": [
+            {
+              "name": "Data Generation & Ingestion layer",
+              "type": "rectangle",
+              "placement": {"left": 18, "top": 62, "width": 824, "height": 105},
+              "config": {"text": {"fixed": "01  DATA GENERATION & INGESTION"}, "color": {"fixed": "#D8E1EC"}, "align": "left", "valign": "top", "size": 13},
+              "background": {"color": {"fixed": "#171D25"}},
+              "border": {"color": {"fixed": "#354252"}, "width": 1, "radius": 9}
+            },
+            {
+              "name": "Stream & Storage layer",
+              "type": "rectangle",
+              "placement": {"left": 18, "top": 179, "width": 824, "height": 105},
+              "config": {"text": {"fixed": "02  STREAM & STORAGE"}, "color": {"fixed": "#D8E1EC"}, "align": "left", "valign": "top", "size": 13},
+              "background": {"color": {"fixed": "#171D25"}},
+              "border": {"color": {"fixed": "#354252"}, "width": 1, "radius": 9}
+            },
+            {
+              "name": "Analytics & Observability layer",
+              "type": "rectangle",
+              "placement": {"left": 18, "top": 296, "width": 824, "height": 192},
+              "config": {"text": {"fixed": "03  ANALYTICS & OBSERVABILITY"}, "color": {"fixed": "#D8E1EC"}, "align": "left", "valign": "top", "size": 13},
+              "background": {"color": {"fixed": "#171D25"}},
+              "border": {"color": {"fixed": "#354252"}, "width": 1, "radius": 9}
+            },
+            {
+              "name": "Dashboard title",
+              "type": "text",
+              "placement": {"left": 22, "top": 4, "width": 820, "height": 25},
+              "config": {"text": {"fixed": "WIND FARM  /  CONTAINER ARCHITECTURE"}, "color": {"fixed": "#F4F7FB"}, "align": "left", "valign": "middle", "size": 20}
+            },
+            {
+              "name": "Dashboard subtitle",
+              "type": "text",
+              "placement": {"left": 22, "top": 31, "width": 820, "height": 22},
+              "config": {"text": {"fixed": "Telemetry path is embedded in the three service layers; monitoring and Docker-network membership are shown separately."}, "color": {"fixed": "#9AA6B5"}, "align": "left", "valign": "middle", "size": 10}
+            },
+
+            {
+              "name": "scripts_wind_turbine card",
+              "type": "rectangle",
+              "placement": {"left": 30, "top": 98, "width": 230, "height": 58},
+              "background": {"color": {"fixed": "#10242C"}},
+              "border": {"color": {"fixed": "#22D3EE"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "scripts_wind_turbine name",
+              "type": "text",
+              "placement": {"left": 38, "top": 101, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "scripts_wind_turbine"}, "color": {"fixed": "#F5FBFF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "scripts_wind_turbine role",
+              "type": "text",
+              "placement": {"left": 38, "top": 122, "width": 214, "height": 31},
+              "config": {"text": {"fixed": "3 MQTT QoS 1 publishers · T101/T102/T103"}, "color": {"fixed": "#8FDDEB"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "mosquitto card",
+              "type": "rectangle",
+              "placement": {"left": 310, "top": 98, "width": 230, "height": 58},
+              "background": {"color": {"fixed": "#10242C"}},
+              "border": {"color": {"fixed": "#22D3EE"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "mosquitto name",
+              "type": "text",
+              "placement": {"left": 318, "top": 101, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "mosquitto"}, "color": {"fixed": "#F5FBFF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "mosquitto role",
+              "type": "text",
+              "placement": {"left": 318, "top": 122, "width": 214, "height": 31},
+              "config": {"text": {"fixed": "MQTT broker · listener :1883"}, "color": {"fixed": "#8FDDEB"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "node1_ingestion card",
+              "type": "rectangle",
+              "placement": {"left": 590, "top": 98, "width": 230, "height": 58},
+              "background": {"color": {"fixed": "#10242C"}},
+              "border": {"color": {"fixed": "#22D3EE"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "node1_ingestion name",
+              "type": "text",
+              "placement": {"left": 598, "top": 101, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "node1_ingestion"}, "color": {"fixed": "#F5FBFF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "node1_ingestion role",
+              "type": "text",
+              "placement": {"left": 598, "top": 122, "width": 214, "height": 31},
+              "config": {"text": {"fixed": "Subscribe · validate/enrich · Redis XADD"}, "color": {"fixed": "#8FDDEB"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "telemetry arrow publishers to broker",
+              "type": "text",
+              "placement": {"left": 260, "top": 108, "width": 50, "height": 38},
+              "config": {"text": {"fixed": "→"}, "color": {"fixed": "#22D3EE"}, "align": "center", "valign": "middle", "size": 27}
+            },
+            {
+              "name": "telemetry arrow broker to ingestion",
+              "type": "text",
+              "placement": {"left": 540, "top": 108, "width": 50, "height": 38},
+              "config": {"text": {"fixed": "→"}, "color": {"fixed": "#22D3EE"}, "align": "center", "valign": "middle", "size": 27}
+            },
+
+            {
+              "name": "mongo card",
+              "type": "rectangle",
+              "placement": {"left": 30, "top": 215, "width": 230, "height": 58},
+              "background": {"color": {"fixed": "#10242C"}},
+              "border": {"color": {"fixed": "#22D3EE"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "mongo name",
+              "type": "text",
+              "placement": {"left": 38, "top": 218, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "mongo"}, "color": {"fixed": "#F5FBFF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "mongo role",
+              "type": "text",
+              "placement": {"left": 38, "top": 239, "width": 214, "height": 31},
+              "config": {"text": {"fixed": "Persistent MongoDB · telemetry collection"}, "color": {"fixed": "#8FDDEB"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "node2_storage card",
+              "type": "rectangle",
+              "placement": {"left": 310, "top": 215, "width": 230, "height": 58},
+              "background": {"color": {"fixed": "#10242C"}},
+              "border": {"color": {"fixed": "#22D3EE"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "node2_storage name",
+              "type": "text",
+              "placement": {"left": 318, "top": 218, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "node2_storage"}, "color": {"fixed": "#F5FBFF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "node2_storage role",
+              "type": "text",
+              "placement": {"left": 318, "top": 239, "width": 214, "height": 31},
+              "config": {"text": {"fixed": "XREADGROUP / XAUTOCLAIM · batch upserts"}, "color": {"fixed": "#8FDDEB"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "redis card",
+              "type": "rectangle",
+              "placement": {"left": 590, "top": 215, "width": 230, "height": 58},
+              "background": {"color": {"fixed": "#10242C"}},
+              "border": {"color": {"fixed": "#22D3EE"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "redis name",
+              "type": "text",
+              "placement": {"left": 598, "top": 218, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "redis"}, "color": {"fixed": "#F5FBFF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "redis role",
+              "type": "text",
+              "placement": {"left": 598, "top": 239, "width": 214, "height": 31},
+              "config": {"text": {"fixed": "Redis Stream · approximate MAXLEN 50k"}, "color": {"fixed": "#8FDDEB"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "telemetry arrow redis to storage",
+              "type": "text",
+              "placement": {"left": 540, "top": 225, "width": 50, "height": 38},
+              "config": {"text": {"fixed": "←"}, "color": {"fixed": "#22D3EE"}, "align": "center", "valign": "middle", "size": 27}
+            },
+            {
+              "name": "telemetry arrow storage to mongo",
+              "type": "text",
+              "placement": {"left": 260, "top": 225, "width": 50, "height": 38},
+              "config": {"text": {"fixed": "←"}, "color": {"fixed": "#22D3EE"}, "align": "center", "valign": "middle", "size": 27}
+            },
+            {
+              "name": "telemetry arrow ingestion to redis",
+              "type": "text",
+              "placement": {"left": 798, "top": 158, "width": 34, "height": 48},
+              "config": {"text": {"fixed": "↓"}, "color": {"fixed": "#22D3EE"}, "align": "center", "valign": "middle", "size": 25}
+            },
+            {
+              "name": "telemetry arrow mongo to analytics",
+              "type": "text",
+              "placement": {"left": 239, "top": 276, "width": 34, "height": 25},
+              "config": {"text": {"fixed": "↓"}, "color": {"fixed": "#22D3EE"}, "align": "center", "valign": "middle", "size": 22}
+            },
+
+            {
+              "name": "node3_analytics card",
+              "type": "rectangle",
+              "placement": {"left": 30, "top": 336, "width": 230, "height": 57},
+              "background": {"color": {"fixed": "#10242C"}},
+              "border": {"color": {"fixed": "#22D3EE"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "node3_analytics name",
+              "type": "text",
+              "placement": {"left": 38, "top": 339, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "node3_analytics"}, "color": {"fixed": "#F5FBFF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "node3_analytics role",
+              "type": "text",
+              "placement": {"left": 38, "top": 360, "width": 214, "height": 30},
+              "config": {"text": {"fixed": "Streamlit UI · read-only MongoDB KPI queries"}, "color": {"fixed": "#8FDDEB"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "grafana card",
+              "type": "rectangle",
+              "placement": {"left": 310, "top": 336, "width": 230, "height": 57},
+              "background": {"color": {"fixed": "#201B31"}},
+              "border": {"color": {"fixed": "#A78BFA"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "grafana name",
+              "type": "text",
+              "placement": {"left": 318, "top": 339, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "grafana"}, "color": {"fixed": "#F5F0FF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "grafana role",
+              "type": "text",
+              "placement": {"left": 318, "top": 360, "width": 214, "height": 30},
+              "config": {"text": {"fixed": "PromQL dashboards · web UI :3000"}, "color": {"fixed": "#C4B5FD"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "prometheus card",
+              "type": "rectangle",
+              "placement": {"left": 590, "top": 336, "width": 230, "height": 57},
+              "background": {"color": {"fixed": "#201B31"}},
+              "border": {"color": {"fixed": "#A78BFA"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "prometheus name",
+              "type": "text",
+              "placement": {"left": 598, "top": 339, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "prometheus"}, "color": {"fixed": "#F5F0FF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "prometheus role",
+              "type": "text",
+              "placement": {"left": 598, "top": 360, "width": 214, "height": 30},
+              "config": {"text": {"fixed": "Metrics + health probes · UI :9090"}, "color": {"fixed": "#C4B5FD"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "blackbox_exporter card",
+              "type": "rectangle",
+              "placement": {"left": 310, "top": 412, "width": 230, "height": 57},
+              "background": {"color": {"fixed": "#302718"}},
+              "border": {"color": {"fixed": "#FBBF24"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "blackbox_exporter name",
+              "type": "text",
+              "placement": {"left": 318, "top": 415, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "blackbox_exporter"}, "color": {"fixed": "#FFF8E7"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "blackbox_exporter role",
+              "type": "text",
+              "placement": {"left": 318, "top": 436, "width": 214, "height": 30},
+              "config": {"text": {"fixed": "HTTP/TCP endpoint probes · :9115"}, "color": {"fixed": "#FCD58A"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "cadvisor card",
+              "type": "rectangle",
+              "placement": {"left": 590, "top": 412, "width": 230, "height": 57},
+              "background": {"color": {"fixed": "#201B31"}},
+              "border": {"color": {"fixed": "#A78BFA"}, "width": 2, "radius": 7}
+            },
+            {
+              "name": "cadvisor name",
+              "type": "text",
+              "placement": {"left": 598, "top": 415, "width": 214, "height": 21},
+              "config": {"text": {"fixed": "cadvisor"}, "color": {"fixed": "#F5F0FF"}, "align": "left", "valign": "middle", "size": 13}
+            },
+            {
+              "name": "cadvisor role",
+              "type": "text",
+              "placement": {"left": 598, "top": 436, "width": 214, "height": 30},
+              "config": {"text": {"fixed": "Container resource metrics · :8080"}, "color": {"fixed": "#C4B5FD"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "Grafana query arrow",
+              "type": "text",
+              "placement": {"left": 540, "top": 346, "width": 50, "height": 38},
+              "config": {"text": {"fixed": "→"}, "color": {"fixed": "#A78BFA"}, "align": "center", "valign": "middle", "size": 25}
+            },
+            {
+              "name": "Prometheus cAdvisor scrape arrow",
+              "type": "text",
+              "placement": {"left": 798, "top": 389, "width": 34, "height": 24},
+              "config": {"text": {"fixed": "↓"}, "color": {"fixed": "#A78BFA"}, "align": "center", "valign": "middle", "size": 20}
+            },
+            {
+              "name": "Prometheus scrape relationship",
+              "type": "text",
+              "placement": {"left": 26, "top": 472, "width": 808, "height": 17},
+              "config": {"text": {"fixed": "PROMETHEUS SCRAPES  ·  node1_ingestion :8000  ·  node2_storage :8000  ·  cadvisor :8080  ·  blackbox_exporter :9115"}, "color": {"fixed": "#C4B5FD"}, "align": "left", "valign": "middle", "size": 9}
+            },
+            {
+              "name": "Blackbox probe relationship",
+              "type": "text",
+              "placement": {"left": 26, "top": 490, "width": 808, "height": 17},
+              "config": {"text": {"fixed": "GRAFANA → PROMETHEUS :9090     ·     BLACKBOX PROBES  ·  MQTT :1883  ·  Redis :6379  ·  MongoDB :27017  ·  Streamlit HTTP :8501"}, "color": {"fixed": "#FCD58A"}, "align": "left", "valign": "middle", "size": 9}
+            },
+
+            {
+              "name": "Docker network membership heading",
+              "type": "text",
+              "placement": {"left": 22, "top": 516, "width": 820, "height": 20},
+              "config": {"text": {"fixed": "DOCKER NETWORK MEMBERSHIP  ·  containers can appear in more than one network"}, "color": {"fixed": "#D8E1EC"}, "align": "left", "valign": "middle", "size": 11}
+            },
+            {
+              "name": "mosquitto-network card",
+              "type": "rectangle",
+              "placement": {"left": 18, "top": 540, "width": 200, "height": 78},
+              "background": {"color": {"fixed": "#17212A"}},
+              "border": {"color": {"fixed": "#3A8996"}, "width": 1, "radius": 6}
+            },
+            {
+              "name": "mosquitto-network name",
+              "type": "text",
+              "placement": {"left": 25, "top": 544, "width": 186, "height": 17},
+              "config": {"text": {"fixed": "mosquitto-network"}, "color": {"fixed": "#7DD3E0"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "mosquitto-network members",
+              "type": "text",
+              "placement": {"left": 25, "top": 562, "width": 186, "height": 52},
+              "config": {"text": {"fixed": "scripts_wind_turbine · mosquitto · node1_ingestion · blackbox_exporter"}, "color": {"fixed": "#B8C6D3"}, "align": "left", "valign": "top", "size": 9}
+            },
+            {
+              "name": "redis-network card",
+              "type": "rectangle",
+              "placement": {"left": 226, "top": 540, "width": 200, "height": 78},
+              "background": {"color": {"fixed": "#17212A"}},
+              "border": {"color": {"fixed": "#3A8996"}, "width": 1, "radius": 6}
+            },
+            {
+              "name": "redis-network name",
+              "type": "text",
+              "placement": {"left": 233, "top": 544, "width": 186, "height": 17},
+              "config": {"text": {"fixed": "redis-network"}, "color": {"fixed": "#7DD3E0"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "redis-network members",
+              "type": "text",
+              "placement": {"left": 233, "top": 562, "width": 186, "height": 52},
+              "config": {"text": {"fixed": "node1_ingestion · redis · node2_storage · blackbox_exporter"}, "color": {"fixed": "#B8C6D3"}, "align": "left", "valign": "top", "size": 9}
+            },
+            {
+              "name": "mongo-network card",
+              "type": "rectangle",
+              "placement": {"left": 434, "top": 540, "width": 200, "height": 78},
+              "background": {"color": {"fixed": "#17212A"}},
+              "border": {"color": {"fixed": "#3A8996"}, "width": 1, "radius": 6}
+            },
+            {
+              "name": "mongo-network name",
+              "type": "text",
+              "placement": {"left": 441, "top": 544, "width": 186, "height": 17},
+              "config": {"text": {"fixed": "mongo-network"}, "color": {"fixed": "#7DD3E0"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "mongo-network members",
+              "type": "text",
+              "placement": {"left": 441, "top": 562, "width": 186, "height": 52},
+              "config": {"text": {"fixed": "node2_storage · mongo · node3_analytics · blackbox_exporter"}, "color": {"fixed": "#B8C6D3"}, "align": "left", "valign": "top", "size": 9}
+            },
+            {
+              "name": "observability-network card",
+              "type": "rectangle",
+              "placement": {"left": 642, "top": 540, "width": 200, "height": 78},
+              "background": {"color": {"fixed": "#17212A"}},
+              "border": {"color": {"fixed": "#7561A7"}, "width": 1, "radius": 6}
+            },
+            {
+              "name": "observability-network name",
+              "type": "text",
+              "placement": {"left": 649, "top": 544, "width": 186, "height": 17},
+              "config": {"text": {"fixed": "observability-network"}, "color": {"fixed": "#C4B5FD"}, "align": "left", "valign": "middle", "size": 10}
+            },
+            {
+              "name": "observability-network members",
+              "type": "text",
+              "placement": {"left": 649, "top": 562, "width": 186, "height": 52},
+              "config": {"text": {"fixed": "node1_ingestion · redis · node2_storage · mongo · node3_analytics · prometheus · grafana · blackbox_exporter · cadvisor"}, "color": {"fixed": "#B8C6D3"}, "align": "left", "valign": "top", "size": 8}
+            }
+          ]
+        },
+        "showAdvancedTypes": false
+      },
+      "title": "End-to-End Data Flow & Container Networks",
+      "type": "canvas"
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 39,
+  "tags": ["wind", "architecture", "dataflow", "networks"],
+  "templating": {"list": []},
+  "time": {"from": "now-1h", "to": "now"},
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Wind Farm · Architecture",
+  "uid": "wind-farm-architecture",
+  "version": 3,
+  "weekStart": ""
+}

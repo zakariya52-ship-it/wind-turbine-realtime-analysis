@@ -1,0 +1,17 @@
+modules:
+  http_2xx:
+    prober: http
+    timeout: @BLACKBOX_HTTP_TIMEOUT@
+    http:
+      method: GET
+      valid_status_codes: []
+      fail_if_body_matches_regexp: []
+      fail_if_body_not_matches_regexp: []
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: true
+  tcp_connect:
+    prober: tcp
+    timeout: @BLACKBOX_TCP_TIMEOUT@
+    tcp:
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: true

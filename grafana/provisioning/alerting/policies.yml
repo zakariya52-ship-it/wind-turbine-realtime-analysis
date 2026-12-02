@@ -1,0 +1,11 @@
+apiVersion: 1
+
+policies:
+  - orgId: 1
+    receiver: cluster-ops-email
+    group_by:
+      - alertname
+      - grafana_folder
+    group_wait: @ALERT_GROUP_WAIT@
+    group_interval: @ALERT_GROUP_INTERVAL@
+    repeat_interval: @ALERT_REPEAT_INTERVAL@

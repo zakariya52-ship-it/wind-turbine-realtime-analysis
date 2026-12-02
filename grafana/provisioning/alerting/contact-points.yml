@@ -1,0 +1,12 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: cluster-ops-email
+    receivers:
+      - uid: cluster_ops_email
+        type: email
+        disableResolveMessage: false
+        settings:
+          addresses: @ALERT_EMAIL@
+          singleEmail: true
